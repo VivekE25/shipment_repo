@@ -6,73 +6,24 @@ from pathlib import Path
 from google.oauth2.service_account import Credentials as ServiceAccountCredentials
 from google.oauth2.credentials import Credentials as UserCredentials
 
+import streamlit as st
+import gspread
+from google.oauth2.service_account import Credentials
 
-# ---------------------------------------------------------------------------
-# Helper to load credentials
-# ---------------------------------------------------------------------------
-def get_gspread_client(auth_dir: Path = Path("auth")):
+def get_gspread_client():
+    credentials_dict = dict(st.secrets["gcp_service_account"])
 
     scopes = [
         "https://www.googleapis.com/auth/spreadsheets",
         "https://www.googleapis.com/auth/drive",
     ]
 
-    service_account_path = auth_dir / "service_account.json"
-    token_path = auth_dir / ".gspread-token.json"
-
-    # -----------------------------
-    # 1. Service account login
-    # -----------------------------
-    if service_account_path.is_file():
-        try:
-            creds = ServiceAccountCredentials.from_service_account_file(
-                str(service_account_path),
-                scopes=scopes
-            )
-            return gspread.authorize(creds)
-
-        except Exception as e:
-            from google.auth.exceptions import RefreshError
-
-            if isinstance(e, RefreshError):
-
-                if token_path.is_file():
-                    with open(token_path, "r", encoding="utf-8") as f:
-                        token_info = json.load(f)
-
-                    creds = UserCredentials.from_authorized_user_info(
-                        token_info,
-                        scopes=scopes
-                    )
-                    return gspread.authorize(creds)
-
-                raise RuntimeError(
-                    "Service account invalid and no OAuth token found. "
-                    "Recreate service_account.json."
-                ) from e
-
-            raise
-
-    # -----------------------------
-    # 2. OAuth token fallback
-    # -----------------------------
-    if token_path.is_file():
-        with open(token_path, "r", encoding="utf-8") as f:
-            token_info = json.load(f)
-
-        creds = UserCredentials.from_authorized_user_info(
-            token_info,
-            scopes=scopes
-        )
-        return gspread.authorize(creds)
-
-    # -----------------------------
-    # 3. No credentials
-    # -----------------------------
-    raise FileNotFoundError(
-        "Missing credentials in auth/. Add service_account.json or generate OAuth token."
+    credentials = Credentials.from_service_account_info(
+        credentials_dict,
+        scopes=scopes,
     )
 
+    return gspread.authorize(credentials)
 
 # ---------------------------------------------------------------------------
 # READ SHEET (FIXED - THIS WAS MISSING)
